@@ -288,14 +288,22 @@
                     if (!ids['halfzoom']) {
                         entries.push({ id: 'halfzoom', name: self.displayName('halfzoom') });
                     }
-                    if (!ids['sar-vsqueeze']) {
+                    // Only show the SAR modes when the correction is actually
+                    // meaningful (factor <= 0.95 or >= 1.05). No video / unknown
+                    // DAR -> no factor -> hidden. The label uses a German comma,
+                    // so compare via a dot-normalized parse.
+                    var fV = factorV ? parseFloat(factorV.replace(',', '.')) : 0;
+                    var fH = factorH ? parseFloat(factorH.replace(',', '.')) : 0;
+                    var showV = fV > 0 && (fV <= 0.95 || fV >= 1.05);
+                    var showH = fH > 0 && (fH <= 0.95 || fH >= 1.05);
+                    if (!ids['sar-vsqueeze'] && showV) {
                         var vn = self.displayName('sar-vsqueeze');
-                        if (factorV) vn += ' ' + factorV;
+                        vn += ' ' + factorV;
                         entries.push({ id: 'sar-vsqueeze', name: vn });
                     }
-                    if (!ids['sar-hstretch']) {
+                    if (!ids['sar-hstretch'] && showH) {
                         var hn = self.displayName('sar-hstretch');
-                        if (factorH) hn += ' ' + factorH;
+                        hn += ' ' + factorH;
                         entries.push({ id: 'sar-hstretch', name: hn });
                     }
                     if (!entries.length) return out;
