@@ -10,6 +10,12 @@
 #     (Settings -> General -> Developer mode; IP dieses Rechners eingeben)
 #   - docker
 #
+# Hinweis Netzwerk:
+#   Das Skript nutzt --network host, damit der Container sdb direkt über das
+#   Host-LAN erreichen kann. Ohne --network host (Bridge-Netzwerk) kann der
+#   Container die LAN-IP des TVs (192.168.2.x) nicht erreichen, auch wenn der
+#   Port 26101 offen ist.
+#
 # Wichtiger Hinweis zur Signatur:
 #   Das WGT ist mit dem dev-Zertifikat des Tizen-SDK-Containers signiert,
 #   NICHT mit dem Zertifikat von jeppervinkel/jellyfin-tizen-builds.
@@ -32,7 +38,7 @@ command -v docker >/dev/null || { echo "Fehler: docker nicht gefunden" >&2; exit
 WGT_ABS="$(cd "$(dirname "$WGT")" && pwd)/$(basename "$WGT")"
 
 echo "==> Installiere $WGT_ABS auf $TV_IP"
-docker run --rm --entrypoint sh \
+docker run --rm --network host --entrypoint sh \
   -v "$WGT_ABS:/app/halfzoom.wgt:ro" \
   -e TV_IP="$TV_IP" \
   -e APP_ID="$APP_ID" \

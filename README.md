@@ -7,6 +7,25 @@
 <img alt="Logo Banner" src="https://raw.githubusercontent.com/jellyfin/jellyfin-ux/master/branding/SVG/banner-logo-solid.svg?sanitize=true"/>
 </p>
 
+## Additional Aspect-Ratio Modes
+
+This fork adds two features to the video player's aspect-ratio menu
+(see [HALF_ZOOM.md](HALF_ZOOM.md) for details):
+
+- **Half Zoom** (de: *Halb Ausfüllen*) — halfway between *Auto* and *Zoom*:
+  pillarbox/letterbox bars and the crop are both exactly halved.
+- **SAR-Fix** (de: *V-Quetschung / H-Streckung (SER-fix)*) — corrects content
+  with a broken (non-square) sample aspect ratio, which Tizen/Chromium renders
+  vertically stretched. The entries only appear when a correction is actually
+  needed and show their correction factor in the label.
+
+Both ship in `halfzoom.js` (a web plugin, no server changes) and are covered by
+`test/halfzoom.test.cjs` (plain Node, no dependencies):
+
+```sh
+node test/halfzoom.test.cjs
+```
+
 ## Build Process
 _Also look [Wiki](https://github.com/jellyfin/jellyfin-tizen/wiki)._
 
