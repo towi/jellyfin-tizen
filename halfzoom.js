@@ -131,24 +131,21 @@
                 return names[id] || id;
             }
 
-            // Factor for the menu label: the correction factor that the current
-            // mode applies to the current video, e.g. "0,85×". Computed from
-            // the live <video> + server DAR; null when nothing is playing or
-            // the factor is 1 (no correction).
-            _factorLabel() {
+            // Factor preview for one menu entry: the correction factor that
+            // THIS mode would apply to the currently playing video, e.g.
+            // "0,85×". Computed from the live <video> + server DAR, independent
+            // of which mode is active. kind: 'v' -> D/A, 'h' -> A/D.
+            // Null when nothing is playing or the factor is 1 (no correction).
+            _factorFor(kind) {
                 try {
                     var video = currentVideo();
                     if (!video || !video.videoWidth) return null;
-                    var mode = null;
-                    try { mode = this._appSettings ? this._appSettings.aspectRatio() : null; }
-                    catch (e) { mode = null; }
-                    if (mode !== 'sar-vsqueeze' && mode !== 'sar-hstretch') return null;
                     var W = video.clientWidth, H = video.clientHeight;
                     if (!W || !H) return null;
                     var D = W / H;
                     var A = contentAspect(this._pm, video);
                     if (!A || !(A > 0)) return null;
-                    var f = (mode === 'sar-vsqueeze') ? (D / A) : (A / D);
+                    var f = (kind === 'v') ? (D / A) : (A / D);
                     if (!(f > 0) || Math.abs(f - 1) < 0.005) return null;
                     // German-style decimal comma, 2 digits.
                     return f.toFixed(2).replace('.', ',') + '×';
@@ -285,19 +282,20 @@
                     var out = list.slice();
                     var ids = {};
                     for (var i = 0; i < out.length; i++) ids[out[i].id] = true;
-                    var factor = self._factorLabel();
+                    var factorV = self._factorFor('v');
+                    var factorH = self._factorFor('h');
                     var entries = [];
                     if (!ids['halfzoom']) {
                         entries.push({ id: 'halfzoom', name: self.displayName('halfzoom') });
                     }
                     if (!ids['sar-vsqueeze']) {
                         var vn = self.displayName('sar-vsqueeze');
-                        if (factor) vn += ' ' + factor;
+                        if (factorV) vn += ' ' + factorV;
                         entries.push({ id: 'sar-vsqueeze', name: vn });
                     }
                     if (!ids['sar-hstretch']) {
                         var hn = self.displayName('sar-hstretch');
-                        if (factor) hn += ' ' + factor;
+                        if (factorH) hn += ' ' + factorH;
                         entries.push({ id: 'sar-hstretch', name: hn });
                     }
                     if (!entries.length) return out;

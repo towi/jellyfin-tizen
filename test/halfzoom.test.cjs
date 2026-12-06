@@ -140,22 +140,34 @@ assert.strictEqual(typeof global.window.halfzoom, 'function', 'window.halfzoom m
     const name = fakePm.getSupportedAspectRatios().find(r => r.id === 'halfzoom').name;
     assert.strictEqual(name, 'Halb Ausfüllen', 'de name, got: ' + name);
     const vsqueezeName = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
-    assert.strictEqual(vsqueezeName, 'V-Quetschung (SER-fix)', 'de sar-vsqueeze name, got: ' + vsqueezeName);
+    assert.ok(/^V-Quetschung \(SER-fix\)( 1,33×)?$/.test(vsqueezeName), 'de sar-vsqueeze name, got: ' + vsqueezeName);
     const hstretchName = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
-    assert.strictEqual(hstretchName, 'H-Streckung (SER-fix)', 'de sar-hstretch name, got: ' + hstretchName);
+    assert.ok(/^H-Streckung \(SER-fix\)( 0,75×)?$/.test(hstretchName), 'de sar-hstretch name, got: ' + hstretchName);
 
-    // ---- 1b) dynamic factor in the menu label when a SAR mode is active ----
+    // ---- 1b) per-entry factor preview, independent of the active mode ----
     // video 1920x1080 (D=16/9), content DAR 4:3 (from fakePlayer.currentMediaSource)
-    // sar-vsqueeze factor = D/A = (16/9)/(4/3) = 1.333 -> "1,33×"
+    // V-Quetschung: D/A = (16/9)/(4/3) = 1.333 -> "1,33×"
+    // H-Streckung:  A/D = (4/3)/(16/9) = 0.75   -> "0,75×"
+    // Both shown even while mode is 'auto' (the moment the user opens the menu).
+    let vsqueezeName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
+    assert.ok(/V-Quetschung \(SER-fix\) 1,33×/.test(vsqueezeName2), 'vsqueeze factor in auto, got: ' + vsqueezeName2);
+    let hstretchName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
+    assert.ok(/H-Streckung \(SER-fix\) 0,75×/.test(hstretchName2), 'hstretch factor in auto, got: ' + hstretchName2);
+    // same factors while a SAR mode is active (no mode dependence)
     fakePm.setAspectRatio('sar-vsqueeze');
-    const vsqueezeName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
-    assert.ok(/V-Quetschung \(SER-fix\) 1,33×/.test(vsqueezeName2), 'factor in vsqueeze name, got: ' + vsqueezeName2);
-    const hstretchName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
-    assert.ok(/H-Streckung \(SER-fix\) 1,33×/.test(hstretchName2), 'factor in hstretch name, got: ' + hstretchName2);
-    // switching back to auto removes the factor again
+    vsqueezeName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
+    hstretchName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
+    assert.ok(/V-Quetschung \(SER-fix\) 1,33×/.test(vsqueezeName2), 'vsqueeze factor in v-mode, got: ' + vsqueezeName2);
+    assert.ok(/H-Streckung \(SER-fix\) 0,75×/.test(hstretchName2), 'hstretch factor in v-mode, got: ' + hstretchName2);
+    // square-pixel content (DAR matches the pixel grid) -> no factor shown
+    fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '16:9', Width: 1920, Height: 1080 }] });
     fakePm.setAspectRatio('auto');
-    const vsqueezeName3 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
-    assert.strictEqual(vsqueezeName3, 'V-Quetschung (SER-fix)', 'factor gone on auto, got: ' + vsqueezeName3);
+    vsqueezeName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
+    hstretchName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
+    assert.strictEqual(vsqueezeName2, 'V-Quetschung (SER-fix)', 'no factor for square pixels, got: ' + vsqueezeName2);
+    assert.strictEqual(hstretchName2, 'H-Streckung (SER-fix)', 'no factor for square pixels, got: ' + hstretchName2);
+    // restore the 4:3 DAR for the following tests
+    fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '4:3', Width: 1440, Height: 1080 }] });
 
     // ---- 2) Half Zoom: persist + contain + scale(7/6) for 4:3 on 16:9 ----
     fakePm.setAspectRatio('halfzoom');
