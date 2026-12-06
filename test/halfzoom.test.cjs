@@ -131,50 +131,59 @@ assert.strictEqual(typeof global.window.halfzoom, 'function', 'window.halfzoom m
     });
 
     // ---- 1) menu: SAR entries after "cover", before "fill" ----
-    // The test video is 1920x1080 (D=16/9) with 4:3 DAR -> factors 1.33/0.75,
-    // both outside [0.95, 1.05] -> both SAR entries visible.
+    // The test video is 1440x1080 (P=4/3) with 4:3 DAR -> sar = 1 (square
+    // pixels) -> SAR entries HIDDEN. Only halfzoom is added.
     const ids = fakePm.getSupportedAspectRatios().map(r => r.id);
-    assert.deepStrictEqual(ids, ['auto', 'cover', 'halfzoom', 'sar-vsqueeze', 'sar-hstretch', 'fill'], 'menu order: ' + ids);
+    assert.deepStrictEqual(ids, ['auto', 'cover', 'halfzoom', 'fill'], 'menu order (square pixels): ' + ids);
     const again = fakePm.getSupportedAspectRatios().map(r => r.id);
     assert.strictEqual(again.filter(x => x === 'halfzoom').length, 1, 'no double halfzoom entry');
-    assert.strictEqual(again.filter(x => x === 'sar-vsqueeze').length, 1, 'no double sar-vsqueeze entry');
-    assert.strictEqual(again.filter(x => x === 'sar-hstretch').length, 1, 'no double sar-hstretch entry');
     const name = fakePm.getSupportedAspectRatios().find(r => r.id === 'halfzoom').name;
     assert.strictEqual(name, 'Halb Ausfüllen', 'de name, got: ' + name);
+
+    // ---- 1a) anamorphic content (sar != 1) -> SAR entries appear with factors ----
+    // video 1440x1080 (P=4/3=1.333), DAR 2:1 (A=2.0) -> sar = 1.5 (broken)
+    // D = 16/9 = 1.778. V: D/A = 0.889 ("0,89x"), H: A/D = 1.125 ("1,13x")
+    fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '2:1', Width: 1440, Height: 1080 }] });
+    const idsA = fakePm.getSupportedAspectRatios().map(r => r.id);
+    assert.deepStrictEqual(idsA, ['auto', 'cover', 'halfzoom', 'sar-vsqueeze', 'sar-hstretch', 'fill'], 'menu order (anamorphic): ' + idsA);
     const vsqueezeName = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
-    assert.ok(/^V-Quetschung \(SER-fix\) 1,33×$/.test(vsqueezeName), 'de sar-vsqueeze name, got: ' + vsqueezeName);
+    assert.ok(/^V-Quetschung \(SER-fix\) 0,89×$/.test(vsqueezeName), 'de sar-vsqueeze name, got: ' + vsqueezeName);
     const hstretchName = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
-    assert.ok(/^H-Streckung \(SER-fix\) 0,75×$/.test(hstretchName), 'de sar-hstretch name, got: ' + hstretchName);
+    assert.ok(/^H-Streckung \(SER-fix\) 1,13×$/.test(hstretchName), 'de sar-hstretch name, got: ' + hstretchName);
+    // restore 4:3 DAR (square pixels) for the following tests
+    fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '4:3', Width: 1440, Height: 1080 }] });
 
     // ---- 1b) per-entry factor preview, independent of the active mode ----
-    // video 1920x1080 (D=16/9), content DAR 4:3 (from fakePlayer.currentMediaSource)
-    // V-Quetschung: D/A = (16/9)/(4/3) = 1.333 -> "1,33×"
-    // H-Streckung:  A/D = (4/3)/(16/9) = 0.75   -> "0,75×"
-    // Both shown even while mode is 'auto' (the moment the user opens the menu).
+    // Anamorphic content: video 1440x1080 (P=4/3), DAR 2:1 (A=2.0), sar=1.5
+    // D = 16/9. V: D/A = 0.889 -> "0,89x"; H: A/D = 1.125 -> "1,13x"
+    fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '2:1', Width: 1440, Height: 1080 }] });
     let vsqueezeName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
-    assert.ok(/V-Quetschung \(SER-fix\) 1,33×/.test(vsqueezeName2), 'vsqueeze factor in auto, got: ' + vsqueezeName2);
+    assert.ok(/V-Quetschung \(SER-fix\) 0,89×/.test(vsqueezeName2), 'vsqueeze factor in auto, got: ' + vsqueezeName2);
     let hstretchName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
-    assert.ok(/H-Streckung \(SER-fix\) 0,75×/.test(hstretchName2), 'hstretch factor in auto, got: ' + hstretchName2);
+    assert.ok(/H-Streckung \(SER-fix\) 1,13×/.test(hstretchName2), 'hstretch factor in auto, got: ' + hstretchName2);
     // same factors while a SAR mode is active (no mode dependence)
     fakePm.setAspectRatio('sar-vsqueeze');
     vsqueezeName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
     hstretchName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
-    assert.ok(/V-Quetschung \(SER-fix\) 1,33×/.test(vsqueezeName2), 'vsqueeze factor in v-mode, got: ' + vsqueezeName2);
-    assert.ok(/H-Streckung \(SER-fix\) 0,75×/.test(hstretchName2), 'hstretch factor in v-mode, got: ' + hstretchName2);
-    // square-pixel content (DAR matches the pixel grid) -> entries hidden
-    fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '16:9', Width: 1920, Height: 1080 }] });
+    assert.ok(/V-Quetschung \(SER-fix\) 0,89×/.test(vsqueezeName2), 'vsqueeze factor in v-mode, got: ' + vsqueezeName2);
+    assert.ok(/H-Streckung \(SER-fix\) 1,13×/.test(hstretchName2), 'hstretch factor in v-mode, got: ' + hstretchName2);
+    // square-pixel content (sar = 1) -> entries hidden
+    fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '4:3', Width: 1440, Height: 1080 }] });
     fakePm.setAspectRatio('auto');
     const ids2 = fakePm.getSupportedAspectRatios().map(r => r.id);
     assert.ok(ids2.indexOf('sar-vsqueeze') === -1, 'sar-vsqueeze hidden for square pixels, got: ' + ids2);
     assert.ok(ids2.indexOf('sar-hstretch') === -1, 'sar-hstretch hidden for square pixels, got: ' + ids2);
-    // near-1 factor (within 5%) -> entries hidden (e.g. 1.02 or 0.98)
-    fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '1.81:1', Width: 1920, Height: 1080 }] });
-    // D=16/9=1.778, A=1.81 -> V=0.982 (hidden), H=1.018 (hidden)
-    const ids3 = fakePm.getSupportedAspectRatios().map(r => r.id);
-    assert.ok(ids3.indexOf('sar-vsqueeze') === -1, 'sar-vsqueeze hidden near 1, got: ' + ids3);
-    assert.ok(ids3.indexOf('sar-hstretch') === -1, 'sar-hstretch hidden near 1, got: ' + ids3);
-    // restore the 4:3 DAR for the following tests
+    // wide content with square pixels (HP8-like: 1920x800, DAR 12:5) -> hidden
+    fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '12:5', Width: 1920, Height: 800 }] });
+    video.videoWidth = 1920;
+    video.videoHeight = 800;
+    const idsHP8 = fakePm.getSupportedAspectRatios().map(r => r.id);
+    assert.ok(idsHP8.indexOf('sar-vsqueeze') === -1, 'sar-vsqueeze hidden for HP8-like content, got: ' + idsHP8);
+    assert.ok(idsHP8.indexOf('sar-hstretch') === -1, 'sar-hstretch hidden for HP8-like content, got: ' + idsHP8);
+    // restore 4:3 DAR + 1440x1080 for the following tests
     fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '4:3', Width: 1440, Height: 1080 }] });
+    video.videoWidth = 1440;
+    video.videoHeight = 1080;
 
     // ---- 2) Half Zoom: persist + contain + scale(7/6) for 4:3 on 16:9 ----
     fakePm.setAspectRatio('halfzoom');

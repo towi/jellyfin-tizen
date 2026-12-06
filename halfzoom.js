@@ -63,10 +63,10 @@
 
     // Content display aspect (DAR). Prefer the server-reported MediaStream.AspectRatio
     // (the authoritative display aspect, correct for anamorphic content); fall back to
-    // the coded frame ratio. Cached per video element.
-    var _aspectCache = { video: null, value: null };
+    // the coded frame ratio. No cache: the value depends on the mutable MediaSource
+    // (a new item reuses the same <video> element), and the recompute is a single
+    // string parse - cheap enough to run on every menu build / media event.
     function contentAspect(pm, video) {
-        if (_aspectCache.video === video && _aspectCache.value) return _aspectCache.value;
         var result = null;
         try {
             // pm.currentMediaSource(player) throws if player is null, so resolve
@@ -87,9 +87,21 @@
         if (!result && video && video.videoWidth > 0 && video.videoHeight > 0) {
             result = video.videoWidth / video.videoHeight;
         }
-        _aspectCache.video = video;
-        _aspectCache.value = result;
         return result;
+    }
+
+    // True when the content has non-square pixels that the client ignores
+    // (Chromium MSE/HLS): server DAR differs from the coded pixel aspect.
+    // This is the condition under which the SER-fix modes are meaningful.
+    function isAnamorphicBroken(pm, video) {
+        var A = contentAspect(pm, video);
+        if (!A || !(A > 0)) return false;
+        var P = (video && video.videoWidth > 0 && video.videoHeight > 0)
+            ? video.videoWidth / video.videoHeight
+            : 0;
+        if (!(P > 0)) return false;
+        var sar = A / P;
+        return Math.abs(sar - 1) >= 0.005;
     }
 
     function currentVideo() {
@@ -140,6 +152,11 @@
                 try {
                     var video = currentVideo();
                     if (!video || !video.videoWidth) return null;
+                    // Only offer the SER-fix modes when the SAR is actually
+                    // broken (sar != 1). For square-pixel content (HP8, HP7)
+                    // the pixels are already correct and no correction is needed,
+                    // even if the content DAR differs from the display DAR.
+                    if (!isAnamorphicBroken(this._pm, video)) return null;
                     var W = video.clientWidth, H = video.clientHeight;
                     if (!W || !H) return null;
                     var D = W / H;
@@ -244,10 +261,8 @@
             // Enforce (or clean up) the selected mode on a live <video>.
             _sync(video) {
                 // _sync runs on every media event (loadedmetadata/play/pause/resize/
-                // mutation/setAspectRatio) -> a safe place to invalidate the per-video
-                // aspect cache (a new item reuses the same <video> element).
-                _aspectCache.video = null;
-                _aspectCache.value = null;
+                // mutation/setAspectRatio) -> re-reads live metadata each time,
+                // so a new item reusing the same <video> element is picked up.
 
                 var mode = null;
                 try { mode = this._appSettings ? this._appSettings.aspectRatio() : null; }
