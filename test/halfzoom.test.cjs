@@ -140,9 +140,9 @@ assert.strictEqual(typeof global.window.halfzoom, 'function', 'window.halfzoom m
     const name = fakePm.getSupportedAspectRatios().find(r => r.id === 'halfzoom').name;
     assert.strictEqual(name, 'Halb Ausfüllen', 'de name, got: ' + name);
     const vsqueezeName = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
-    assert.strictEqual(vsqueezeName, 'V-Quetschung (SAR)', 'de sar-vsqueeze name, got: ' + vsqueezeName);
+    assert.strictEqual(vsqueezeName, 'V-Quetschung (SER-fix)', 'de sar-vsqueeze name, got: ' + vsqueezeName);
     const hstretchName = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
-    assert.strictEqual(hstretchName, 'H-Streckung (SAR)', 'de sar-hstretch name, got: ' + hstretchName);
+    assert.strictEqual(hstretchName, 'H-Streckung (SER-fix)', 'de sar-hstretch name, got: ' + hstretchName);
 
     // ---- 2) Half Zoom: persist + contain + scale(7/6) for 4:3 on 16:9 ----
     fakePm.setAspectRatio('halfzoom');

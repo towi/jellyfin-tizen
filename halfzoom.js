@@ -125,8 +125,8 @@
                 var de = loc === 'de' || loc.indexOf('de-') === 0 || loc.indexOf('de_') === 0;
                 var names = {
                     halfzoom: de ? 'Halb Ausfüllen' : 'Half Zoom',
-                    'sar-vsqueeze': de ? 'V-Quetschung (SAR)' : 'Vertical Squeeze (SAR)',
-                    'sar-hstretch': de ? 'H-Streckung (SAR)' : 'Horizontal Stretch (SAR)'
+                    'sar-vsqueeze': de ? 'V-Quetschung (SER-fix)' : 'Vertical Squeeze (SER-fix)',
+                    'sar-hstretch': de ? 'H-Streckung (SER-fix)' : 'Horizontal Stretch (SER-fix)'
                 };
                 return names[id] || id;
             }
