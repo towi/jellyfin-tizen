@@ -130,13 +130,19 @@ assert.strictEqual(typeof global.window.halfzoom, 'function', 'window.halfzoom m
         globalize: { getCurrentLocale: () => 'de-DE' },
     });
 
-    // ---- 1) menu: one entry after "cover", before "fill" ----
+    // ---- 1) menu: SAR entries after "cover", before "fill" ----
     const ids = fakePm.getSupportedAspectRatios().map(r => r.id);
-    assert.deepStrictEqual(ids, ['auto', 'cover', 'halfzoom', 'fill'], 'menu order: ' + ids);
+    assert.deepStrictEqual(ids, ['auto', 'cover', 'halfzoom', 'sar-vsqueeze', 'sar-hstretch', 'fill'], 'menu order: ' + ids);
     const again = fakePm.getSupportedAspectRatios().map(r => r.id);
-    assert.strictEqual(again.filter(x => x === 'halfzoom').length, 1, 'no double entry');
+    assert.strictEqual(again.filter(x => x === 'halfzoom').length, 1, 'no double halfzoom entry');
+    assert.strictEqual(again.filter(x => x === 'sar-vsqueeze').length, 1, 'no double sar-vsqueeze entry');
+    assert.strictEqual(again.filter(x => x === 'sar-hstretch').length, 1, 'no double sar-hstretch entry');
     const name = fakePm.getSupportedAspectRatios().find(r => r.id === 'halfzoom').name;
     assert.strictEqual(name, 'Halb Ausfüllen', 'de name, got: ' + name);
+    const vsqueezeName = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
+    assert.strictEqual(vsqueezeName, 'V-Quetschung (SAR)', 'de sar-vsqueeze name, got: ' + vsqueezeName);
+    const hstretchName = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
+    assert.strictEqual(hstretchName, 'H-Streckung (SAR)', 'de sar-hstretch name, got: ' + hstretchName);
 
     // ---- 2) Half Zoom: persist + contain + scale(7/6) for 4:3 on 16:9 ----
     fakePm.setAspectRatio('halfzoom');
@@ -180,6 +186,42 @@ assert.strictEqual(typeof global.window.halfzoom, 'function', 'window.halfzoom m
     fakePm.setAspectRatio('halfzoom');
     k = parseFloat((video.style.transform || '').match(/scale\(([\d.]+)\)/)[1]);
     assert.ok(Math.abs(k - 7 / 6) < 1e-9, 'anamorphic: DAR used (k=7/6), got ' + k);
+    // ---- 7) SAR vertical squeeze: fill + scaleY(D/A) for anamorphic content ----
+    // Anamorphic: 624x424 pixel grid (1.472), DAR 2.093 (SAR 64:45)
+    // Display 16:9 (1.778). squeeze = D/A = 1.778/2.093 = 0.85.
+    video.clientWidth = 1920;
+    video.clientHeight = 1080;
+    video.videoWidth = 624;
+    video.videoHeight = 424;
+    fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '2.093:1', Width: 624, Height: 424 }] });
+    fakePm.setAspectRatio('sar-vsqueeze');
+    assert.strictEqual(video.style['object-fit'], 'fill', 'sar-vsqueeze should use fill');
+    let scaleY = parseFloat((video.style.transform || '').match(/scaleY\(([\d.]+)\)/)[1]);
+    let expectedSqueeze = (16 / 9) / 2.093; // 0.85
+    assert.ok(Math.abs(scaleY - expectedSqueeze) < 0.01, 'sar-vsqueeze scaleY mismatch: ' + scaleY + ' expected ' + expectedSqueeze);
 
-    console.log('ALL HALFZOOM TESTS PASSED');
+    // ---- 8) SAR horizontal stretch: fill + scaleX(A/D) ----
+    // stretch = A/D = 2.093/1.778 = 1.18.
+    fakePm.setAspectRatio('sar-hstretch');
+    assert.strictEqual(video.style['object-fit'], 'fill', 'sar-hstretch should use fill');
+    let scaleX = parseFloat((video.style.transform || '').match(/scaleX\(([\d.]+)\)/)[1]);
+    let expectedStretch = 2.093 / (16 / 9); // 1.18
+    assert.ok(Math.abs(scaleX - expectedStretch) < 0.01, 'sar-hstretch scaleX mismatch: ' + scaleX + ' expected ' + expectedStretch);
+
+    // ---- 9) SAR modes degrade to plain fill when content matches display ----
+    // Square-pixel content: 1920x1080, DAR 16:9 -> D/A = 1, A/D = 1
+    video.videoWidth = 1920;
+    video.videoHeight = 1080;
+    fakePlayer.currentMediaSource = () => ({ MediaStreams: [{ Type: 'Video', AspectRatio: '16:9', Width: 1920, Height: 1080 }] });
+    fakePm.setAspectRatio('sar-vsqueeze');
+    assert.strictEqual(video.style.transform, '', 'sar-vsqueeze with D/A=1 should have no transform');
+    fakePm.setAspectRatio('sar-hstretch');
+    assert.strictEqual(video.style.transform, '', 'sar-hstretch with A/D=1 should have no transform');
+
+    // ---- 10) switching back to auto clears everything ----
+    fakePm.setAspectRatio('auto');
+    assert.strictEqual(video.style.transform, '', 'auto clears transform');
+    assert.strictEqual(video.getAttribute('data-hz'), null, 'auto removes data-hz');
+
+    console.log('ALL HALFZOOM + SAR CORRECTION TESTS PASSED');
 })().catch(e => { console.error('FAIL:', e && e.stack || e); process.exit(1); });
