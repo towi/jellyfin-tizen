@@ -144,6 +144,19 @@ assert.strictEqual(typeof global.window.halfzoom, 'function', 'window.halfzoom m
     const hstretchName = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
     assert.strictEqual(hstretchName, 'H-Streckung (SER-fix)', 'de sar-hstretch name, got: ' + hstretchName);
 
+    // ---- 1b) dynamic factor in the menu label when a SAR mode is active ----
+    // video 1920x1080 (D=16/9), content DAR 4:3 (from fakePlayer.currentMediaSource)
+    // sar-vsqueeze factor = D/A = (16/9)/(4/3) = 1.333 -> "1,33×"
+    fakePm.setAspectRatio('sar-vsqueeze');
+    const vsqueezeName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
+    assert.ok(/V-Quetschung \(SER-fix\) 1,33×/.test(vsqueezeName2), 'factor in vsqueeze name, got: ' + vsqueezeName2);
+    const hstretchName2 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-hstretch').name;
+    assert.ok(/H-Streckung \(SER-fix\) 1,33×/.test(hstretchName2), 'factor in hstretch name, got: ' + hstretchName2);
+    // switching back to auto removes the factor again
+    fakePm.setAspectRatio('auto');
+    const vsqueezeName3 = fakePm.getSupportedAspectRatios().find(r => r.id === 'sar-vsqueeze').name;
+    assert.strictEqual(vsqueezeName3, 'V-Quetschung (SER-fix)', 'factor gone on auto, got: ' + vsqueezeName3);
+
     // ---- 2) Half Zoom: persist + contain + scale(7/6) for 4:3 on 16:9 ----
     fakePm.setAspectRatio('halfzoom');
     assert.strictEqual(stored.aspectRatio, 'halfzoom', 'persisted halfzoom');

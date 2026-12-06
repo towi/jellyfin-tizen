@@ -131,6 +131,30 @@
                 return names[id] || id;
             }
 
+            // Factor for the menu label: the correction factor that the current
+            // mode applies to the current video, e.g. "0,85×". Computed from
+            // the live <video> + server DAR; null when nothing is playing or
+            // the factor is 1 (no correction).
+            _factorLabel() {
+                try {
+                    var video = currentVideo();
+                    if (!video || !video.videoWidth) return null;
+                    var mode = null;
+                    try { mode = this._appSettings ? this._appSettings.aspectRatio() : null; }
+                    catch (e) { mode = null; }
+                    if (mode !== 'sar-vsqueeze' && mode !== 'sar-hstretch') return null;
+                    var W = video.clientWidth, H = video.clientHeight;
+                    if (!W || !H) return null;
+                    var D = W / H;
+                    var A = contentAspect(this._pm, video);
+                    if (!A || !(A > 0)) return null;
+                    var f = (mode === 'sar-vsqueeze') ? (D / A) : (A / D);
+                    if (!(f > 0) || Math.abs(f - 1) < 0.005) return null;
+                    // German-style decimal comma, 2 digits.
+                    return f.toFixed(2).replace('.', ',') + '×';
+                } catch (e) { return null; }
+            }
+
             // k = (1 + max(D/A, A/D)) / 2: the exact halfway between contain (1)
             // and cover (max(D/A, A/D)), so bars AND crop are both halved.
             _computeK(video) {
@@ -261,15 +285,20 @@
                     var out = list.slice();
                     var ids = {};
                     for (var i = 0; i < out.length; i++) ids[out[i].id] = true;
+                    var factor = self._factorLabel();
                     var entries = [];
                     if (!ids['halfzoom']) {
                         entries.push({ id: 'halfzoom', name: self.displayName('halfzoom') });
                     }
                     if (!ids['sar-vsqueeze']) {
-                        entries.push({ id: 'sar-vsqueeze', name: self.displayName('sar-vsqueeze') });
+                        var vn = self.displayName('sar-vsqueeze');
+                        if (factor) vn += ' ' + factor;
+                        entries.push({ id: 'sar-vsqueeze', name: vn });
                     }
                     if (!ids['sar-hstretch']) {
-                        entries.push({ id: 'sar-hstretch', name: self.displayName('sar-hstretch') });
+                        var hn = self.displayName('sar-hstretch');
+                        if (factor) hn += ' ' + factor;
+                        entries.push({ id: 'sar-hstretch', name: hn });
                     }
                     if (!entries.length) return out;
                     var at = out.length;
