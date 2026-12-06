@@ -1,6 +1,6 @@
-# Half Zoom — additional Aspect-Ratio mode
+# Half Zoom & SAR-Fix — additional Aspect-Ratio modes
 
-Adds one aspect-ratio option to the video player, beside *Auto / Zoom (cover) /
+Adds aspect-ratio options to the video player, beside *Auto / Zoom (cover) /
 Stretch (fill)*:
 
 **Half Zoom** (de: *Halb Ausfüllen*) — the exact halfway between Auto and Zoom:
@@ -10,6 +10,9 @@ content/display aspect pair, in both directions.
 Use case: 4:3 content on a 16:9 display. At 1920×1080 the bars go 240px → 120px
 and the top/bottom crop appears (90px per side instead of 180px for full Zoom).
 16:9 on 16:9 gives `k = 1` and degrades to Auto.
+
+**V-Quetschung / H-Streckung (SER-fix)** — correction modes for content with a
+broken (non-square) sample aspect ratio; see [SAR-Fix modes](#sar-fix-modes) below.
 
 ## How it works
 
@@ -28,10 +31,36 @@ and the top/bottom crop appears (90px per side instead of 180px for full Zoom).
   `k = (1 + max(D/A, A/D)) / 2` where `A` = content display aspect (the
   server-reported `MediaStream.AspectRatio` — the DAR, correct for anamorphic
   content; **not** `videoWidth/videoHeight`, because Chromium ignores SAR in MSE
-  streams; cached per video, invalidated on media change) and `D` = display
+  streams; recomputed on every call, no cache) and `D` = display
   aspect. 4:3↔16:9 → `k = 7/6`; identical ratios → `k = 1` (no transform).
 - Re-applied on `loadedmetadata`/`play` (capture phase), `resize`, mode change,
   and via a `MutationObserver` (the `<video>` element is recreated on every play).
+
+## SAR-Fix modes
+
+Some sources encode anamorphic material with non-square pixels: e.g. a DVD rip
+with coded pixels 624×424 whose real display aspect (DAR, as reported by the
+server's `MediaStream.AspectRatio`) is 2.093:1. The Tizen/Chromium video
+pipeline ignores SAR in MSE streams, so the picture renders **vertically
+stretched**. Two menu entries fix that geometry client-side:
+
+- **V-Quetschung (SER-fix)** (`sar-vsqueeze`) — `object-fit: fill` +
+  `scaleY(D/A)`: fills the screen like *Stretch*, then squeezes vertically so
+  letterbox bars return and the geometry is correct again.
+- **H-Streckung (SER-fix)** (`sar-hstretch`) — `object-fit: fill` +
+  `scaleX(A/D)`: corrects the other way round — stretches horizontally, filling
+  the whole screen and cutting a bit off the sides.
+
+**Visibility:** the entries only appear when a correction is actually needed —
+`isAnamorphicBroken()` requires `sar = DAR / (videoWidth/videoHeight)` to
+differ from 1.0 by more than 0.5%. Square-pixel content (e.g. 1920×800 with
+DAR 12:5) never shows them; a merely wide DAR (letterbox scope film) is not a
+broken SAR either.
+
+**Factor labels:** each entry shows its own correction factor, computed from the
+live video and the server DAR, independent of which mode is currently active
+(e.g. `V-Quetschung (SER-fix) 0,85×` — squeeze to 85% height). The label uses
+the locale decimal separator.
 
 ## Edge Stretch — shelved
 
